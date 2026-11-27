@@ -26,6 +26,10 @@ with pictures — the fastest way in.
 
 ## Install
 
+**MOD Dwarf, Duo and Duo X: install from the browser.** Connect the unit to your computer
+over USB and open **[builder.mod.audio/install/7lok6cwo](http://builder.mod.audio/install/7lok6cwo)** (v0.5.1). The page installs
+the build for your unit. Chrome and Edge ask to access devices on your local network: allow it.
+
 Every release ships ready-to-run bundles. Grab the latest for your platform from the
 **[Releases page](https://github.com/stefdoerr/sitar/releases/latest)** and
 follow the matching steps below.

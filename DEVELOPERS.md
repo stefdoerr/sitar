@@ -96,6 +96,15 @@ MOD_DESKTOP_PLUGINS=/path/to/mod-desktop/plugins BETA=1 ./install.sh
 The beta and stable bundles can co-exist on the same host; the beta
 shows up as **"Sitar (Beta)"** under brand **"Stefan"**.
 
+## MOD Cloud Builder
+
+[`mod-build/sitar.mk`](mod-build/sitar.mk) is a mod-plugin-builder recipe that
+builds the tagged release from GitHub. Upload it at
+[builder.mod.audio/buildroot](https://builder.mod.audio/buildroot) with **Create shareable,
+persistent build** ticked: the builder compiles it for every MOD unit and gives a share link that
+installs the plugin from the browser onto a unit connected over USB. `make release` bumps the
+tag in the recipe; each upload gives a new link, so update the README after a release.
+
 ## Project layout
 
 ```
