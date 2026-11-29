@@ -27,7 +27,8 @@ with pictures — the fastest way in.
 ## Install
 
 **MOD Dwarf, Duo and Duo X: install from the browser.** Connect the unit to your computer
-over USB and open **[builder.mod.audio/install/7lok6cwo](http://builder.mod.audio/install/7lok6cwo)** (v0.5.1). The page installs
+over USB and open the **Install on a MOD unit** link in the notes of the
+**[latest release](https://github.com/stefdoerr/sitar/releases/latest)**. The page installs
 the build for your unit. Chrome and Edge ask to access devices on your local network: allow it.
 
 Every release ships ready-to-run bundles. Grab the latest for your platform from the
@@ -49,9 +50,9 @@ cp -r sitar.lv2 ~/"Documents/MOD Desktop/lv2/"
 
 Restart MOD Desktop and the plugin shows up in the plugin store.
 
-### MOD Dwarf (hardware)
+### MOD Dwarf, Duo and Duo X (hardware)
 
-Download `sitar-vX.Y.Z-dwarf-aarch64.tar.gz`, copy `sitar.lv2/` onto the device
+Download `sitar-vX.Y.Z-dwarf-aarch64.tar.gz` (Duo X: `duox-aarch64`, Duo: `duo-armhf`), copy `sitar.lv2/` onto the device
 over the network, and restart its audio stack:
 
 ```bash

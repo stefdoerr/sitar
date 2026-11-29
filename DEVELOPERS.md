@@ -99,11 +99,23 @@ shows up as **"Sitar (Beta)"** under brand **"Stefan"**.
 ## MOD Cloud Builder
 
 [`mod-build/sitar.mk`](mod-build/sitar.mk) is a mod-plugin-builder recipe that
-builds the tagged release from GitHub. Upload it at
-[builder.mod.audio/buildroot](https://builder.mod.audio/buildroot) with **Create shareable,
-persistent build** ticked: the builder compiles it for every MOD unit and gives a share link that
-installs the plugin from the browser onto a unit connected over USB. `make release` bumps the
-tag in the recipe; each upload gives a new link, so update the README after a release.
+builds the tagged release from GitHub (`make release` bumps its tag). On each pushed tag,
+[`.github/workflows/mod-release.yml`](.github/workflows/mod-release.yml) uses it twice:
+
+- **units:** builds the MOD Duo, Duo X and Dwarf bundles with the prebuilt
+  `cbix/mod-plugin-builder:<platform>` images and attaches them to the release.
+- **cloud:** [`mod-build/cloud_build.py`](mod-build/cloud_build.py) sends it to the
+  [MOD Cloud Builder](https://builder.mod.audio) as a persistent build (what its upload page does)
+  and puts the returned install link, which installs the plugin from the browser onto a unit
+  connected over USB, in the release notes. The README points at the latest release's link.
+
+Both wait for the release `make release` creates. To redo an existing release, run the workflow by
+hand (Actions > mod-release > Run workflow) with its tag; with a commit or branch instead, it only
+builds, and the bundles are the run's artifacts.
+
+The Duo and Duo X images (cbix publishes `modduo`, `modduox`, `moddwarf`, not the `-new` toolchains
+the Cloud Builder uses) compile with GCC 4.9: no brace-initialising a struct whose members have
+defaults (give it a constructor). `make test` checks the plugin compiles as C++11, which catches it.
 
 ## Project layout
 
@@ -137,10 +149,11 @@ tag in the recipe; each upload gives a new link, so update the README after a re
 
 ## Cutting a release
 
-`make release version=X.Y.Z` creates the GitHub release with the MOD /
-Patchstorage LV2 bundles, the Dwarf build, and the PDF manual. GitHub Actions
-then cross-builds the desktop **VST3 / CLAP** for Linux, Windows, and macOS and
-attaches them to the same release automatically.
+`make release version=X.Y.Z` creates the GitHub release with the Patchstorage
+LV2 bundles and the PDF manual. GitHub Actions then adds the rest to the same
+release automatically: the desktop **VST3 / CLAP** for Linux, Windows, and macOS,
+and the MOD Duo / Duo X / Dwarf bundles with their install link (see "MOD Cloud
+Builder").
 
 ## Publishing to Patchstorage
 
