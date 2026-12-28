@@ -8,7 +8,7 @@
 # (builder.mod.audio/buildroot). Upload this file as is: the builder takes the
 # bundle name from the file name. `make release` bumps the tag below.
 
-SITAR_VERSION = v0.5.1
+SITAR_VERSION = v0.5.2
 SITAR_SITE = https://github.com/stefdoerr/sitar.git
 SITAR_SITE_METHOD = git
 SITAR_GIT_SUBMODULES = y
