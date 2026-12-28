@@ -15,6 +15,7 @@
 
 #include "DistrhoPlugin.hpp"
 #include "CombFilter.hpp"
+#include "StringBank.hpp"
 #include "UserScale.hpp"
 #include "VowelSweep.hpp"
 
@@ -904,16 +905,13 @@ protected:
             ? stableMax : kBloomCouplingCap;
         const float bloomCoupling = fBloom * bloomCouplingMax;
 
-        for (uint32_t f = 0; f < frames; ++f)
-        {
-            const float x = in[f];
+        uint32_t f = 0;
 
-            float wetL = 0.0f;
-            float wetR = 0.0f;
-
-            // ----- Audition mode: noise pluck routed into a single string -----
-            if (fAuditionActive)
+        // ----- Audition mode: noise pluck routed into a single string -----
+            for (; f < frames && fAuditionActive; ++f)
             {
+                float wetL = 0.0f;
+                float wetR = 0.0f;
                 // Synthesize a brief noise burst into only the active string.
                 float excite = 0.0f;
                 if (fAuditionSampleCount < fAuditionPluckSamples)
@@ -983,8 +981,40 @@ protected:
                         fAuditionPhase = next;
                     }
                 }
-                continue; // skip normal-mode mixing below
             }
+        if (f == frames)
+            return;
+
+        // The active strings, four to a quad
+        uint32_t            ringing[kNumStrings];
+        CombFilter*         combs[kNumStrings];
+        sitar::VowelSweep*  sweeps[kNumStrings];
+        float               panL[kNumStrings], panR[kNumStrings];
+        uint32_t            count = 0;
+        for (uint32_t s = 0; s < kNumStrings; ++s)
+            if (fStringActive[s])
+            {
+                ringing[count] = s;
+                combs[count]   = &fCombs[s];
+                sweeps[count]  = &fStringSweep[s];
+                panL[count]    = fPanL[s];
+                panR[count]    = fPanR[s];
+                ++count;
+            }
+        const uint32_t quads = (count + 3) / 4;
+        // On the stack: 32-bit ARM's new does not align a member to 16 bytes
+        sitar::StringQuad   quadBank[kNumStrings / 4];
+        for (uint32_t q = 0; q < quads; ++q)
+            quadBank[q].load(combs + 4 * q, sweeps + 4 * q, panL + 4 * q, panR + 4 * q,
+                           static_cast<int>(count - 4 * q < 4 ? count - 4 * q : 4));
+        // LEAD only colours the dry sound: nothing to do when MIX is all wet
+        const bool  leadOn    = fLeadJawari > 0.0f && dryGain > 1e-5f;
+        float       bloomTanh = std::tanh(bloomCoupling * fBridgeState);
+        const float sweepTrim = 1.0f / (1.0f + 0.46f * jawari);
+
+        for (; f < frames; ++f)
+        {
+            const float x = in[f];
 
             // ----- Normal mode -----
 
@@ -1015,9 +1045,7 @@ protected:
             }
 
             const float gatedX = x * fGateOpen;
-            const float bloomInput = (bloomCoupling > 0.0f)
-                ? std::tanh(bloomCoupling * fBridgeState)
-                : 0.0f;
+            const float bloomInput = bloomTanh;
             // Sensitivity attenuates BOTH dry excitation and the bloom
             // cross-coupled feedback into each string. Keeping bloom inside
             // the trim means a low-sensitivity setting also reins in the
@@ -1035,25 +1063,34 @@ protected:
             if (strumming && ++fStrumClock > fStrumEnd)
                 fStrumActive = false;
 
-            float bridgeAcc = 0.0f;
-            for (uint32_t s = 0; s < kNumStrings; ++s)
+            sitar::vfloat left = sitar::vset(0.0f), right = left, bridge = left;
+            for (uint32_t q = 0; q < quads; ++q)
             {
-                if (!fStringActive[s]) continue;
-                float excite = 0.0f;
-                if (strumming && fStrumClock >= fStrumStart[s])
-                {
-                    const uint32_t t = fStrumClock - fStrumStart[s];
-                    if (t < fStrumWidth[s])
-                        excite = fStrumAmp * fStrumPluck[s * fStrumPluckLen + t];
-                }
-                const float v = fCombs[s].process(stringInput + excite);
+                sitar::StringQuad& quad = quadBank[q];
+                sitar::vfloat input = sitar::vset(stringInput);
+                if (strumming)
+                    for (uint32_t i = 0; i < 4 && 4 * q + i < count; ++i)
+                    {
+                        const uint32_t s = ringing[4 * q + i];
+                        if (fStrumClock < fStrumStart[s]) continue;
+                        const uint32_t t = fStrumClock - fStrumStart[s];
+                        if (t < fStrumWidth[s])
+                            input[i] += fStrumAmp * fStrumPluck[s * fStrumPluckLen + t];
+                    }
+                const sitar::vfloat v = quad.comb(input);
                 // JAWARI: each string's own vowel sweep, following its own
                 // ring (on what we hear; Bloom couples the raw string).
-                const float heard = jawari > 0.0f ? fStringSweep[s].process(v, jawari, fSweepRates) : v;
-                wetL += heard * fPanL[s];
-                wetR += heard * fPanR[s];
-                bridgeAcc += v;
+                sitar::vfloat heard = v;
+                if (jawari > 0.0f)
+                    heard = quad.sweep(v, jawari, sweepTrim, fSweepRates, fSweepClock % 16 == 0);
+                left   += heard * quad.fPanL;
+                right  += heard * quad.fPanR;
+                bridge += v;
             }
+            ++fSweepClock;
+            float wetL = sitar::StringQuad::sum(left);
+            float wetR = sitar::StringQuad::sum(right);
+            const float bridgeAcc = sitar::StringQuad::sum(bridge);
 
             // One-pole DC blocker on the bridge bus (cutoff ~30 Hz at 48 kHz).
             // Every comb has gain 1/(1-fb) at DC and all active strings
@@ -1075,13 +1112,20 @@ protected:
             // sum well past ±1 and overflow the host's audio bus. tanh is
             // transparent at typical play levels (~6 % drop at wet = 0.5)
             // and hard-bounds the output to ±1 absolutely.
-            wetL = std::tanh(wetL);
-            wetR = std::tanh(wetR);
+            // The bridge's tanh for the next sample rides along in lane 2.
+            const sitar::vfloat clip = { wetL, wetR, bloomCoupling * fBridgeState, 0.0f };
+            const sitar::vfloat clipped = sitar::StringQuad::tanh54(clip);
+            wetL = clipped[0];
+            wetR = clipped[1];
+            bloomTanh = clipped[2];
 
-            const float dry = fLeadJawari > 0.0f ? fLeadSweep.process(x, fLeadJawari, fSweepRates) : x;
+            const float dry = leadOn ? fLeadSweep.process(x, fLeadJawari, fSweepRates) : x;
             outL[f] = (dryGain * dry + wetGain * wetL) * levelLin;
             outR[f] = (dryGain * dry + wetGain * wetR) * levelLin;
         }
+
+        for (uint32_t q = 0; q < quads; ++q)
+            quadBank[q].store(combs + 4 * q, sweeps + 4 * q);
     }
 
 private:
@@ -1535,6 +1579,7 @@ private:
     float fLeadJawari = 0.0f;
     sitar::VowelSweep        fLeadSweep { 1 };   // retune every sample: sharp attacks
     sitar::VowelSweep        fStringSweep[kNumStrings];
+    uint32_t                 fSweepClock = 0;    // samples, so the retunes do not depend on the block size
     sitar::VowelSweep::Rates fSweepRates;
     uint32_t fStrumNoiseSeed = 0x2468u;
 

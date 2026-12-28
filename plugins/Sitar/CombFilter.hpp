@@ -9,8 +9,12 @@
 #include <cstdint>
 #include <cstring>
 
+namespace sitar { class StringQuad; }
+
 class CombFilter
 {
+    friend class sitar::StringQuad;
+
 public:
     CombFilter() = default;
 

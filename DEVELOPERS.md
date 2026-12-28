@@ -125,6 +125,7 @@ defaults (give it a constructor). `make test` checks the plugin compiles as C++1
 │   ├── SitarPlugin.cpp        — main DSP, scale tables, audition
 │   ├── CombFilter.hpp         — fractional-delay feedback comb filter
 │   │                            with in-loop tanh saturator
+│   ├── StringBank.hpp         — the strings four at a time (SIMD), same sums as CombFilter + VowelSweep
 │   ├── DistrhoPluginInfo.h    — DPF plugin metadata; conditional
 │   │                            stable / beta identity via SITAR_BETA
 │   ├── modgui/                — MOD pedalboard GUI (HTML/CSS/JS/sprite)

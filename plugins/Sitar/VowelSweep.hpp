@@ -30,6 +30,8 @@ namespace sitar {
 
 class VowelSweep
 {
+    friend class StringQuad;
+
 public:
     // Samples between filter retunes: 1 for LEAD, 16 for the strings.
     explicit VowelSweep(uint32_t update = 16) : fUpdate(update) {}
